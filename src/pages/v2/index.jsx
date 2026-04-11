@@ -756,21 +756,20 @@ export default function Home() {
         <br />
 
         <label><b>calldata</b> [<code className={styles.col_exe}>{JSON.stringify(isCallToContract)}</code>]</label>
-        <input className={styles.checkbox} type="checkbox" checked={isCallToContract} onChange={() => setIsCallToContract(!isCallToContract)} checked={isCallToContract} /><br />
+        <input className={styles.checkbox} type="checkbox" checked={isCallToContract} onChange={() => setIsCallToContract(!isCallToContract)} /><br />
 
         <code>* Check this if you need to encode a call to a contract </code>
         <br />
         <code>** ERC20 transfer calldata example: `approve(address,uint256)0xabcdef123456,1000000000000000000` and then `transfer(address,uint256)0xabcdef123456,1000000000000000000` </code>
         <br />
 
-        {true && (
-          <><br />
-            <label><b>advanced</b> [<code className={styles.col_exe}>{JSON.stringify(advanced)}</code>]</label>
-            <input className={styles.checkbox} type="checkbox" checked={advanced} onChange={() => setAdvanced(!advanced)} checked={advanced} /><br />
-            <code>* Check this if you need to edit the `TO` and `DATA` fields</code>
-            <br />
-          </>
-        )}
+        
+        <br />
+        <label><b>advanced</b> [<code className={styles.col_exe}>{JSON.stringify(advanced)}</code>]</label>
+        <input className={styles.checkbox} type="checkbox" checked={advanced} onChange={() => setAdvanced(!advanced)} /><br />
+        <code>* Check this if you need to edit the `TO` and `DATA` fields</code>
+        <br />
+              
 
         <br />
 

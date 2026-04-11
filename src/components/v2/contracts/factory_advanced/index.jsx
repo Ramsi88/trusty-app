@@ -1,6 +1,7 @@
 import { Contract, ethers } from "ethers";
 
 import { FACTORY_ADVANCED_ABI } from "../../../../constants/v2";
+import { CONTRACT_ADVANCED_ABI } from "../../../../constants/v2";
 
 const ethDecimals = 10 ** 18;
 
@@ -32,7 +33,8 @@ export async function withdraw(getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADV
   //console.log("[Factory method]: withdraw()");
   try {
     const signer = await getProviderOrSigner(true);
-    const contract = new Contract(FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, signer);
+    console.log(FACTORY_ADVANCED_ABI)
+    const contract = new Contract(FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, signer);    
     const withdraw = await contract.withdraw();
     setLoading(true);
     await withdraw.wait();
@@ -198,7 +200,7 @@ export const checkWhitelisted = async (getProviderOrSigner, FACTORY_ADDRESS, FAC
 }
 
 // CREATE
-export const createTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, owner1, owner2, moreOwners, confirms, trustyName, priceEnabler, trustyPrice, setLoading, walletConnected, setContractsIdsMinted, setTRUSTY_ADDRESS, notifica) => {
+export const createTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, owner1, owner2, moreOwners, confirms, trustyName, whitelist, recoveryAddress, blocklock, priceEnabler, trustyPrice, setLoading, walletConnected, setContractsIdsMinted, setTRUSTY_ADDRESS, notifica) => {
   //console.log("[Factory method]: createTrusty()")
   const array = []
   array.push(owner1);
@@ -208,7 +210,7 @@ export const createTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY
     const signer = await getProviderOrSigner(true);
     const contract = new Contract(FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, signer);
 
-    const tx = await contract.createContract(array, confirms, trustyName, {
+    const tx = await contract.createContract(array, confirms, trustyName, whitelist, recoveryAddress, blocklock, {
       value: ethers.parseEther(priceEnabler ? trustyPrice : "0"),
     });
     setLoading(true);
@@ -233,12 +235,31 @@ export const checkAll = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADV
       //let hasOwner = false;
       for (let i = 0; i < total; i++) {
         try {
+            
           const _imOwner = await contract.imOwner(i);
           const _contractAddr = await contract.contracts(i);
+          const advancedContract = new Contract(_contractAddr, CONTRACT_ADVANCED_ABI, signer);
           const _name = await contract.trustyID(i);
+          
+          const _whitelisted_addresses = await contract.getTrustyWhitelist(i);
+          const _blacklisted_addresses = await contract.getTrustyBlacklist(i);
+
+          const _absolute_timelock = await advancedContract.absolute_timelock();
+          const _blocklock = await advancedContract.blocklock();
+          const _recovery = await advancedContract.recoveryTrusty();
 
           if (_imOwner == true) {
-            box.push({ id: i, address: _contractAddr, name: _name });
+            box.push({ 
+                id: i, address: _contractAddr,
+                name: _name,
+                
+                whitelist: _whitelisted_addresses,
+                blacklist: _blacklisted_addresses,
+
+                absolute_timelock: _absolute_timelock,
+                blocklock: _blocklock,
+                recovery: _recovery
+            });
           }
         } catch (err) {
           console.log(err)
@@ -328,7 +349,7 @@ export const checkTrustyOwners = async (getProviderOrSigner, FACTORY_ADDRESS, FA
   }
 }
 
-export const submitTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, trustyID, txTo, isCallToContract, encodeMethod, txData, txValue, setLoading, clearTxParameter, getTxTrusty, setTotalTx, setTRUSTY_TXS, notifica) => {
+export const submitTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, trustyID, txTo, isCallToContract, encodeMethod, txData, txValue, txTimelock , setLoading, clearTxParameter, getTxTrusty, setTotalTx, setTRUSTY_TXS, notifica) => {
   //console.log("[Factory method]: submitTxTrusty()")
   if (trustyID == null) {
     notifica(`You must select a Trusty from which you will send the transaction proposal, selected: [${trustyID}]`)
@@ -343,7 +364,7 @@ export const submitTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTO
     const contract = new Contract(FACTORY_ADDRESS, FACTORY_ADVANCED_ABI, signer);
     if (isCallToContract) {
       let obj = encodeMethod(txData);
-      const tx = await contract.trustySubmit(trustyID, txTo, ethers.parseEther(txValue), obj.hex);
+      const tx = await contract.trustySubmit(trustyID, txTo, ethers.parseEther(txValue), obj.hex, txTimelock);
       setLoading(true);
       await tx.wait();
       setLoading(false);
@@ -351,7 +372,7 @@ export const submitTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTO
       getTxTrusty();
       notifica("You successfully proposed to submit a transaction from the Trusty Wallet... " + tx.hash);
     } else {
-      const tx = await contract.trustySubmit(trustyID, txTo, ethers.parseEther(txValue), ethers.getBytes(Buffer.from(txData)));
+      const tx = await contract.trustySubmit(trustyID, txTo, ethers.parseEther(txValue), ethers.getBytes(Buffer.from(txData)), txTimelock);
       setLoading(true);
       await tx.wait();
       setLoading(false);
@@ -379,6 +400,7 @@ export const getTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_
 
       for (let i = 0; i < txs; i++) {
         const gettxs = await contract.getTx(trustyID, i);
+        //console.log(gettxs);
         box.push({
           id: i,
           to: gettxs[0],
@@ -386,7 +408,8 @@ export const getTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACTORY_
           data: gettxs[2], executed: gettxs[3],
           confirmations: Number(gettxs[4]),
           block: Number(gettxs[5]) ? Number(gettxs[5]) : "N/A",
-          timestamp: Number(gettxs[6]) ? Number(gettxs[6]) : "N/A"
+          timestamp: Number(gettxs[6]) ? Number(gettxs[6]) : "N/A",
+          timelock: Number(gettxs[7]) ? Number(gettxs[7]) : "N/A",
         });
       }
 
@@ -453,4 +476,21 @@ export const executeTxTrusty = async (getProviderOrSigner, FACTORY_ADDRESS, FACT
     console.log(err.message);
     notifica(err.message.toString());
   }
+}
+
+// UNLOCK TRUSTY
+export const unlockTrusty = async (getProviderOrSigner, trustyAddress, setLoading, notifica) => {
+    try {
+        console.log("Unlocking: ", trustyAddress);
+        const signer = await getProviderOrSigner(true);
+        const contract = new Contract(trustyAddress, CONTRACT_ADVANCED_ABI, signer);
+        const txs = await contract.unlock({ gasLimit: 300000 });
+        setLoading(true);
+        await txs.wait();
+        setLoading(false);        
+    } catch (err) {
+        setLoading(false);
+        console.log(err.message);
+        notifica(err.message.toString());
+    }
 }

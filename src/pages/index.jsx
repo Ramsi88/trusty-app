@@ -2238,7 +2238,7 @@ export default function Home() {
 
         <label>WHITELIST</label>
 
-        <p><i>(Use this field to add addresses to the Factory's whitelist in order to approve the use of the Trusty Factory service)</i></p>
+        <p><i>(Use this field to add addresses to the Factory whitelist in order to approve the use of the Trusty Factory service)</i></p>
 
         <input
           type="text"
